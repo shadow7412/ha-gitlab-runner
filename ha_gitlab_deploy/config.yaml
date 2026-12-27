@@ -1,0 +1,21 @@
+name: GitLab HA Deployment Runner
+version: "0.1.0"
+slug: ha_gitlab_deploy
+description: Dedicated trusted GitLab shell runner for Home Assistant integration deployments
+arch:
+  - aarch64
+  - amd64
+startup: application
+boot: manual
+stage: experimental
+init: false
+apparmor: true
+map:
+  - type: homeassistant_config
+    read_only: false
+options:
+  gitlab_url: null
+  runner_token: null
+schema:
+  gitlab_url: url
+  runner_token: password

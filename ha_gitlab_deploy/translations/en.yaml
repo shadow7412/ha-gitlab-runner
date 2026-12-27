@@ -1,0 +1,7 @@
+configuration:
+  gitlab_url:
+    name: GitLab instance URL
+    description: The GitLab instance used by this runner; use HTTPS with a trusted certificate.
+  runner_token:
+    name: Runner authentication token
+    description: Create an authorized project runner on GitLab with the ha-deploy tag. Do not share its authentication token.
