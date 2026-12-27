@@ -5,3 +5,6 @@ configuration:
   runner_token:
     name: Runner authentication token
     description: Create an authorized project runner on GitLab with the ha-deploy tag. Do not share its authentication token.
+  clone_url:
+    name: Git clone URL override (optional)
+    description: Use a different GitLab base URL for repository checkout when the server advertises an external URL. Leave blank for the GitLab default. Prefer HTTPS.

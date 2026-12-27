@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+import tomlkit
 
 spec=importlib.util.spec_from_file_location('start',Path(__file__).parents[1]/'ha_gitlab_deploy/app/start.py')
 start=importlib.util.module_from_spec(spec)
@@ -20,7 +21,7 @@ class StartTests(unittest.TestCase):
     def register(self,args,**kwargs):
         self.calls.append((args,kwargs))
         config=Path(args[args.index('--config')+1])
-        config.write_text('synthetic runner config')
+        config.write_text('concurrent = 1\n\n[[runners]]\n  name = "fixture"\n  url = "https://gitlab.example.invalid"\n  token = "glrt-fixture-rotated"\n  executor = "shell"\n')
         (config.parent/'.runner_system_id').write_text('synthetic system id')
     def test_registration_and_restart(self):
         args,env=start.configure(self.options,self.root,run=self.register)
@@ -41,13 +42,34 @@ class StartTests(unittest.TestCase):
             raise subprocess.CalledProcessError(1,args[0])
         with self.assertRaises(subprocess.CalledProcessError):
             start.configure(change,self.root,run=fail)
-        self.assertEqual((self.root/'config.toml').read_text(),'synthetic runner config')
+        self.assertEqual(tomlkit.parse((self.root/'config.toml').read_text())['runners'][0]['token'],'glrt-fixture-rotated')
         start.configure(change,self.root,run=self.register)
         self.assertEqual(2,len(self.calls))
+    def test_clone_override_changes_without_registration(self):
+        start.configure(self.options,self.root,run=self.register)
+        config=self.root/'config.toml'
+        original=config.read_text()
+        clone=dict(self.options,clone_url='http://gitlab.lan:9080')
+        start.configure(clone,self.root,run=self.register)
+        parsed=tomlkit.parse(config.read_text())['runners'][0]
+        self.assertEqual(parsed['clone_url'],clone['clone_url'])
+        self.assertEqual(parsed['token'],'glrt-fixture-rotated')
+        self.assertEqual(parsed['url'],self.options['gitlab_url'])
+        self.assertEqual((config.stat().st_mode & 0o777),0o600)
+        self.assertEqual((self.root/'.runner_system_id').read_text(),'synthetic system id')
+        self.assertEqual(len(self.calls),1)
+        start.configure(clone,self.root,run=self.register)
+        self.assertEqual(len(self.calls),1)
+        start.configure(dict(self.options,clone_url=None),self.root,run=self.register)
+        self.assertEqual(tomlkit.parse(config.read_text()),tomlkit.parse(original))
+        self.assertEqual(len(self.calls),1)
+    def test_clone_override_new_registration(self):
+        start.configure(dict(self.options,clone_url='https://clone.example.invalid'),self.root,run=self.register)
+        self.assertEqual(tomlkit.parse((self.root/'config.toml').read_text())['runners'][0]['clone_url'],'https://clone.example.invalid')
     def test_no_extra_permissions(self):
         import yaml
         config=yaml.safe_load((Path(__file__).parents[1]/'ha_gitlab_deploy/config.yaml').read_text())
         self.assertEqual(config['map'],[{'type':'homeassistant_config','read_only':False}])
         for key in ('privileged','full_access','docker_api','hassio_api','homeassistant_api','host_network','host_pid'):
             self.assertFalse(config.get(key))
-        self.assertEqual(set(config['options']),{'gitlab_url','runner_token'})
+        self.assertEqual(set(config['options']),{'gitlab_url','runner_token','clone_url'})

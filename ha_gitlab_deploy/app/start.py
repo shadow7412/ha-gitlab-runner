@@ -8,6 +8,30 @@ import subprocess
 import sys
 import tempfile
 
+import tomlkit
+
+def configure_clone_url(config, clone_url):
+    """Apply the native clone setting in place without re-registering or losing rotated credentials."""
+    document = tomlkit.parse(config.read_text())
+    changed = False
+    for runner in document.get('runners', []):
+        if clone_url and runner.get('clone_url') != clone_url:
+            runner['clone_url'] = clone_url
+            changed = True
+        elif not clone_url and 'clone_url' in runner:
+            del runner['clone_url']
+            changed = True
+    if changed:
+        with tempfile.NamedTemporaryFile(mode='w', dir=config.parent, delete=False) as stream:
+            candidate = Path(stream.name)
+            try:
+                stream.write(tomlkit.dumps(document))
+                stream.flush()
+                candidate.chmod(0o600)
+                candidate.replace(config)
+            finally:
+                candidate.unlink(missing_ok=True)
+
 def configure(options, working, *, run=subprocess.run):
     """Register once; persist normal GitLab Runner config and rotated credentials."""
     url, token = options['gitlab_url'], options['runner_token']
@@ -36,6 +60,7 @@ def configure(options, working, *, run=subprocess.run):
                 system_id.replace(working / '.runner_system_id')
         registration.write_text(identity + '\n')
         registration.chmod(0o600)
+    configure_clone_url(config, options.get('clone_url') or '')
     args = ['gitlab-runner', 'run', '--config', str(config), '--working-directory', str(working)]
     return args, env
 
@@ -44,9 +69,9 @@ def main():
         options = json.loads(Path('/data/options.json').read_text())
         args, env = configure(options, Path('/data/runner'))
         os.execvpe(args[0], args, env)
-    except (ValueError, OSError, subprocess.CalledProcessError, KeyError):
+    except (ValueError, OSError, subprocess.CalledProcessError, KeyError, tomlkit.exceptions.TOMLKitError):
         # Do not print config, token, or token-bearing registration diagnostics.
-        print('Runner startup failed. Check the GitLab instance URL, registration token and connectivity.', file=sys.stderr)
+        print('Runner startup failed. Check the GitLab instance URL, optional clone URL, registration token and connectivity.', file=sys.stderr)
         return 1
 
 if __name__ == '__main__':

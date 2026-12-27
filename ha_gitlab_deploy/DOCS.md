@@ -19,7 +19,16 @@ Use your other runners for builds and tests; tag only the HA deployment jobs
    certificate to avoid transmitting credentials in cleartext. The token is
    used for registration without being echoed; normal GitLab Runner state is
    persisted in app data and reused on restart.
-4. Add a job such as:
+4. If GitLab advertises a repository URL that this runner should not use,
+   optionally enter the **Git clone URL override** as an alternate GitLab
+   base URL. It sets GitLab Runner's native
+   [clone_url](https://docs.gitlab.com/runner/configuration/advanced-configuration/#how-clone_url-works)
+   for repository clone/fetch; leave blank for default behavior. The instance
+   URL controls the runner API and artifact requests. This override does not
+   change Git LFS endpoints or arbitrary URLs in CI scripts. Use trusted HTTPS
+   when available: HTTP transmits GitLab credentials and data unencrypted.
+   Saving only the clone override does not re-register the runner.
+5. Add a job such as:
 
 ```yaml
 deploy_ha:
@@ -62,9 +71,9 @@ are handled by GitLab Runner. Do not publish tokens or runner data.
 ## Development
 
 This draft uses the official runner image pinned to 19.6.3 (use a matching
-major/minor for your GitLab server). Python only reads HA options and invokes
+major/minor for your GitLab server). Python reads HA options, applies the optional native clone URL, and invokes
 GitLab Runner. The app includes rsync, jq and unzip for typical deployment jobs.
-Tests simulate registration without contacting any GitLab server:
+Tests simulate registration without contacting any GitLab server (requires Python packages PyYAML and tomlkit):
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v

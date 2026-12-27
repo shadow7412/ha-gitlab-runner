@@ -1,5 +1,5 @@
 name: GitLab HA Deployment Runner
-version: "0.1.0"
+version: "0.1.1"
 slug: ha_gitlab_deploy
 description: Dedicated trusted GitLab shell runner for Home Assistant integration deployments
 arch:
@@ -16,6 +16,8 @@ map:
 options:
   gitlab_url: null
   runner_token: null
+  clone_url: null
 schema:
   gitlab_url: url
   runner_token: password
+  clone_url: url?
