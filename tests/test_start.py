@@ -72,4 +72,6 @@ class StartTests(unittest.TestCase):
         self.assertEqual(config['map'],[{'type':'homeassistant_config','read_only':False}])
         for key in ('privileged','full_access','docker_api','hassio_api','homeassistant_api','host_network','host_pid'):
             self.assertFalse(config.get(key))
-        self.assertEqual(set(config['options']),{'gitlab_url','runner_token','clone_url'})
+        self.assertEqual(set(config['options']),{'gitlab_url','runner_token'})
+        self.assertEqual(config['schema']['clone_url'],'url?')
+        self.assertNotIn('clone_url',config['options'])  # Supervisor treats null defaults as required
